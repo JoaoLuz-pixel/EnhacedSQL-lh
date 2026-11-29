@@ -1,0 +1,37 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>enhanced-sql harness</title>
+  <link rel="stylesheet" href="/tests/browser/.cache/coding-styles.css">
+  <link rel="stylesheet" href="/dist/styles.css">
+  <style>
+    :root { --background: #141414; --foreground: #e6e6e6; --border: #434343; --muted-foreground: #8d8d8d; --lh-accent: #4ea1ff; --font-mono: ui-monospace, monospace; }
+    body { margin: 0; padding: 16px; max-width: 760px; overflow-x: hidden; background: var(--background); color: var(--foreground); font: 14px system-ui, sans-serif; }
+    .card { border: 1px solid var(--border); border-radius: 14px; padding: 12px 16px; margin-bottom: 20px; }
+    .label { font-size: 11px; text-transform: uppercase; color: var(--muted-foreground); margin-bottom: 6px; }
+    .cm-editor { background: #1b1b1b; }
+  </style>
+</head>
+<body>
+  <!-- Mock host DOM, using the host's real data-testid markers. -->
+  <div class="card" data-testid="plugin-question-dock"><div class="label">Coding question (pending)</div>
+    <div class="space-y-3">
+      <div id="q-text">Write a query listing employees earning more than 3000.<div id="q-setup"></div></div>
+      <div id="q-editor" class="min-w-0"></div>
+    </div>
+  </div>
+  <div class="card" data-testid="plugin-question-answered"><div class="label">Coding question (answered)</div>
+    <div id="a-text">Count the employees.
+      <div data-streamdown="code-block-body" data-language="sql-setup"><pre><code><span>CREATE TABLE employees (id INTEGER PRIMARY KEY, name TEXT);</span><span>INSERT INTO employees VALUES (1, 'Ana'), (2, 'Bruno');</span></code></pre></div>
+    </div>
+    <div id="a-body"></div>
+  </div>
+  <div class="card" data-testid="problem-card"><div class="label">Practice problem</div>Find the most expensive product.<div id="p-setup"></div></div>
+  <div class="card" data-testid="plugin-problem-dock"><div class="label">Practice dock</div><div id="p-editor"></div></div>
+  <div class="card" data-testid="plugin-question-answered"><div class="label">Python question (must stay untouched)</div><div id="py-body"></div></div>
+  <div class="card"><div class="label">Settings → Enhanced SQL (host Markdown widget unavailable)</div><div id="settings"></div></div>
+  <div class="card"><div class="label">Settings → Enhanced SQL (host Markdown widget renders nothing)</div><div id="settings-empty"></div></div>
+  <script type="module" src="/tests/browser/harness.js"></script>
+</body>
+</html>
