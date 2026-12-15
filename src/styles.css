@@ -89,15 +89,109 @@
 .lh-esql__error pre { margin: 0.15rem 0 0; white-space: pre-wrap; font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
 .lh-esql__hint { margin: 0.25rem 0 0; color: var(--muted-foreground, #8d8d8d); }
 
-/* The teacher's ```sql-setup block in the question text. */
-.lh-esql-setup { margin: 0.4rem 0; border: 1px dashed var(--border, #434343); border-radius: 0.45rem; font-size: 12px; }
-.lh-esql-setup summary { cursor: pointer; padding: 0.3rem 0.6rem; color: var(--muted-foreground, #8d8d8d); }
-.lh-esql-setup summary:focus-visible { outline: 2px solid var(--ring, #8d8d8d); outline-offset: 1px; }
-.lh-esql-setup__code {
-  margin: 0; padding: 0.4rem 0.6rem 0.55rem; max-height: 260px; overflow: auto;
-  font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; white-space: pre;
-  border-top: 1px dashed var(--border, #434343);
+/* The teacher's ```sql-setup block in the question text: a schema diagram. */
+[data-enhanced-sql-replaced] { display: none !important; }
+.lh-esql-setup { margin: 0.5rem 0; }
+.lh-esql-schema {
+  --esql-accent: var(--lh-accent, #4ea1ff);
+  --esql-fk: color-mix(in srgb, var(--esql-accent) 55%, #c084fc);
+  --esql-line: color-mix(in srgb, var(--muted-foreground, #8d8d8d) 80%, transparent);
+  --esql-card: var(--card, color-mix(in srgb, var(--foreground, #fff) 4%, var(--background, #1e1e1e)));
+  border: 1px solid var(--border, #434343); border-radius: 0.6rem; font-size: 12px;
+  color: var(--foreground, inherit); overflow: hidden;
+  background: color-mix(in srgb, var(--foreground, #fff) 2%, var(--background, transparent));
 }
+.lh-esql-schema button { font: inherit; color: inherit; cursor: pointer; background: transparent; }
+.lh-esql-schema button:focus-visible { outline: 2px solid var(--ring, #8d8d8d); outline-offset: 1px; }
+.lh-esql-schema__head { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; padding: 0.3rem 0.45rem 0.3rem 0.35rem; }
+.lh-esql-schema__collapse { display: inline-flex; align-items: center; gap: 0.4rem; border: 0; padding: 0.1rem 0.25rem; border-radius: 0.3rem; }
+.lh-esql-schema__collapse svg { transition: transform 120ms ease; color: var(--muted-foreground, #8d8d8d); }
+.lh-esql-schema__collapse[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.lh-esql-schema__title { font-weight: 600; }
+.lh-esql-schema__summary { color: var(--muted-foreground, #8d8d8d); }
+.lh-esql-schema__spacer { flex: 1; }
+.lh-esql-schema__views { display: inline-flex; border: 1px solid var(--border, #434343); border-radius: 0.35rem; overflow: hidden; }
+.lh-esql-schema__views[hidden], .lh-esql-schema__reset[hidden], .lh-esql-schema__body[hidden] { display: none; }
+.lh-esql-schema__view { border: 0; padding: 0.12rem 0.5rem; color: var(--muted-foreground, #8d8d8d) !important; }
+.lh-esql-schema__view + .lh-esql-schema__view { border-left: 1px solid var(--border, #434343); }
+.lh-esql-schema__view[aria-pressed="true"] { color: var(--foreground, inherit) !important; background: color-mix(in srgb, var(--esql-accent) 14%, transparent); }
+.lh-esql-schema__reset { border: 0; padding: 0.12rem 0.3rem; color: var(--muted-foreground, #8d8d8d) !important; }
+.lh-esql-schema__reset:hover { color: var(--foreground, inherit) !important; }
+.lh-esql-schema__body { border-top: 1px solid var(--border, #434343); }
+.lh-esql-schema__notice { margin: 0; padding: 0.4rem 0.65rem; color: var(--muted-foreground, #8d8d8d); }
+.lh-esql-schema__notice.is-error { color: var(--lh-e, #e5484d); background: color-mix(in srgb, var(--lh-e, #e5484d) 8%, transparent); }
+.lh-esql-schema__notice[hidden], .lh-esql-schema__canvas[hidden], .lh-esql-schema__sql[hidden], .lh-esql-schema__legend[hidden] { display: none; }
+.lh-esql-schema__canvas {
+  overflow: auto; max-height: 520px; scrollbar-width: thin;
+  background-image: radial-gradient(color-mix(in srgb, var(--muted-foreground, #8d8d8d) 28%, transparent) 1px, transparent 1px);
+  background-size: 14px 14px;
+}
+.lh-esql-schema__stage { position: relative; min-width: 100%; min-height: 60px; }
+.lh-esql-schema__links { position: absolute; inset: 0 auto auto 0; overflow: visible; pointer-events: none; }
+.lh-esql-schema__link { pointer-events: auto; transition: opacity 120ms ease; }
+.lh-esql-schema__wire, .lh-esql-schema__end { fill: none; stroke: var(--esql-line); stroke-width: 1.4; stroke-linecap: round; }
+.lh-esql-schema__hit { fill: none; stroke: transparent; stroke-width: 10; }
+.lh-esql-schema__link.is-lit .lh-esql-schema__wire, .lh-esql-schema__link.is-lit .lh-esql-schema__end { stroke: var(--esql-accent); stroke-width: 2; }
+.lh-esql-schema__link.is-lit .lh-esql-schema__wire { stroke-dasharray: 6 4; animation: lh-esql-flow 0.9s linear infinite; }
+@keyframes lh-esql-flow { to { stroke-dashoffset: -10; } }
+@media (prefers-reduced-motion: reduce) { .lh-esql-schema__link.is-lit .lh-esql-schema__wire { animation: none; stroke-dasharray: none; } }
+.lh-esql-schema__stage.has-focus .lh-esql-schema__link:not(.is-lit) { opacity: 0.25; }
+.lh-esql-schema__stage.has-focus .lh-esql-schema__table:not(.is-lit) { opacity: 0.55; }
+
+.lh-esql-schema__table {
+  position: absolute; left: 0; top: 0; min-width: 190px; max-width: 320px;
+  border: 1px solid var(--border, #434343); border-radius: 0.45rem; overflow: hidden;
+  background: var(--esql-card); box-shadow: 0 2px 10px rgb(0 0 0 / 0.18);
+  transition: opacity 120ms ease, box-shadow 120ms ease;
+}
+.lh-esql-schema__table.is-lit { box-shadow: 0 0 0 1px color-mix(in srgb, var(--esql-accent) 55%, transparent), 0 4px 16px rgb(0 0 0 / 0.22); }
+.lh-esql-schema__table.is-dragging { z-index: 2; box-shadow: 0 10px 28px rgb(0 0 0 / 0.35); }
+.lh-esql-schema__thead {
+  display: flex; align-items: center; gap: 0.4rem; padding: 0.32rem 0.6rem;
+  cursor: grab; user-select: none; touch-action: none;
+  background: color-mix(in srgb, var(--esql-accent) 22%, var(--esql-card));
+  border-top: 3px solid var(--esql-accent);
+}
+.lh-esql-schema__table.is-dragging .lh-esql-schema__thead { cursor: grabbing; }
+.lh-esql-schema__table.is-view .lh-esql-schema__thead { background: color-mix(in srgb, var(--muted-foreground, #8d8d8d) 18%, var(--esql-card)); border-top-color: var(--muted-foreground, #8d8d8d); }
+.lh-esql-schema__tname { font-weight: 700; font-family: var(--font-mono, ui-monospace, monospace); white-space: nowrap; }
+.lh-esql-schema__rows { margin-left: auto; padding-left: 0.6rem; color: var(--muted-foreground, #8d8d8d); font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lh-esql-schema__chip { font-size: 10px; padding: 0 0.3rem; border-radius: 0.6rem; border: 1px solid var(--border, #434343); color: var(--muted-foreground, #8d8d8d); white-space: nowrap; }
+.lh-esql-schema__cols { list-style: none; margin: 0; padding: 0.15rem 0; }
+.lh-esql-schema__col {
+  display: grid; grid-template-columns: 14px auto 1fr auto; align-items: center; gap: 0.35rem;
+  padding: 0.16rem 0.6rem 0.16rem 0.45rem; font-family: var(--font-mono, ui-monospace, monospace); white-space: nowrap; cursor: default;
+}
+.lh-esql-schema__col + .lh-esql-schema__col { border-top: 1px solid color-mix(in srgb, var(--border, #434343) 45%, transparent); }
+.lh-esql-schema__col:hover { background: color-mix(in srgb, var(--esql-accent) 9%, transparent); }
+.lh-esql-schema__col.is-pk .lh-esql-schema__cname { font-weight: 700; }
+.lh-esql-schema__col.is-broken .lh-esql-schema__cname { text-decoration: underline wavy var(--lh-e, #e5484d); }
+.lh-esql-schema__icon { display: inline-flex; font-style: normal; }
+.lh-esql-schema__icon.is-pk, .lh-esql-schema__legend .is-pk { color: #e3b341; }
+.lh-esql-schema__icon.is-fk, .lh-esql-schema__legend .is-fk { color: var(--esql-fk); }
+.lh-esql-schema__badges { display: inline-flex; gap: 0.2rem; }
+.lh-esql-schema__badges b, .lh-esql-schema__legend b {
+  font-size: 9px; font-weight: 600; letter-spacing: 0.02em; padding: 0 0.22rem; border-radius: 0.2rem; line-height: 1.5;
+  color: var(--muted-foreground, #8d8d8d); background: color-mix(in srgb, var(--muted-foreground, #8d8d8d) 16%, transparent);
+}
+.lh-esql-schema__type { text-align: right; padding-left: 0.8rem; color: var(--muted-foreground, #8d8d8d); font-size: 11px; }
+.lh-esql-schema__indexes { border-top: 1px dashed var(--border, #434343); padding: 0.2rem 0.6rem 0.3rem; font-family: var(--font-mono, ui-monospace, monospace); }
+.lh-esql-schema__ihead { font-family: var(--font-sans, inherit); font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted-foreground, #8d8d8d); margin-bottom: 0.1rem; }
+.lh-esql-schema__index { display: flex; align-items: center; gap: 0.35rem; white-space: nowrap; font-size: 11px; padding: 0.06rem 0; }
+.lh-esql-schema__iname { color: var(--foreground, inherit); }
+.lh-esql-schema__icols { color: var(--muted-foreground, #8d8d8d); }
+.lh-esql-schema__sql {
+  margin: 0; padding: 0.5rem 0.65rem; max-height: 320px; overflow: auto;
+  font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; white-space: pre;
+}
+.lh-esql-schema__legend {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.9rem; padding: 0.3rem 0.65rem;
+  border-top: 1px solid color-mix(in srgb, var(--border, #434343) 70%, transparent);
+  color: var(--muted-foreground, #8d8d8d); font-size: 11px;
+}
+.lh-esql-schema__legend > span { display: inline-flex; align-items: center; gap: 0.3rem; }
+.lh-esql-schema__legend i { display: inline-flex; font-style: normal; }
+.lh-esql-schema__drag-hint { margin-left: auto; opacity: 0.8; }
 
 /* Settings → Version. */
 .lh-esql-settings { display: grid; gap: 0.6rem; font-size: 13px; color: var(--fg, inherit); }

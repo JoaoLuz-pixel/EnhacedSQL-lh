@@ -1,6 +1,6 @@
 import * as path from "node:path";
 import { Worker } from "node:worker_threads";
-import { LIMITS, type RunRequest, type RunResponse } from "../shared.ts";
+import { LIMITS, type RunRequest, type RunResponse, type SchemaResponse } from "../shared.ts";
 
 /** Check a frontend request's shape and size before it reaches SQLite. */
 export function readRunRequest(input: unknown): RunRequest {
@@ -17,6 +17,16 @@ export function readRunRequest(input: unknown): RunRequest {
   return { setup, statements };
 }
 
+/** Check a schema request: the setup SQL whose tables are described. */
+export function readSchemaRequest(input: unknown): string {
+  const setup = (input as { setup?: unknown } | null)?.setup;
+  if (typeof setup !== "string") throw new Error("The setup must be SQL text.");
+  if (setup.length > LIMITS.input) throw new Error("The setup is too long to read.");
+  return setup;
+}
+
+type Job = { request: RunRequest } | { schema: string };
+
 /**
  * One warm worker thread; runs are queued one at a time. A run that passes the
  * time limit terminates the worker (the next run starts a new one).
@@ -29,13 +39,13 @@ export function createRunner(options: { directory: string; timeoutMs?: number })
   let nextId = 1;
   let queue: Promise<unknown> = Promise.resolve();
   let closed = false;
-  const pending = new Map<number, { resolve(r: RunResponse): void; reject(e: Error): void }>();
+  const pending = new Map<number, { resolve(r: unknown): void; reject(e: Error): void }>();
 
   const failAll = (error: Error) => { for (const p of pending.values()) p.reject(error); pending.clear(); };
   function spawn(): Worker {
     const w = new Worker(workerPath, { workerData: { wasmPath }, resourceLimits: { maxOldGenerationSizeMb: 256 } });
     w.unref();
-    w.on("message", (message: { id: number; response?: RunResponse; error?: string }) => {
+    w.on("message", (message: { id: number; response?: unknown; error?: string }) => {
       const p = pending.get(message.id);
       if (!p) return;
       pending.delete(message.id);
@@ -49,30 +59,38 @@ export function createRunner(options: { directory: string; timeoutMs?: number })
     return w;
   }
 
-  function runNow(request: RunRequest): Promise<RunResponse> {
+  function runNow<T>(job: Job, timedOut: T): Promise<T> {
     if (closed) return Promise.reject(new Error("The plugin is shutting down."));
     const w = worker ??= spawn();
     const id = nextId++;
-    return new Promise<RunResponse>((resolve, reject) => {
+    return new Promise<T>((resolve, reject) => {
       const timer = setTimeout(() => {
         pending.delete(id);
         if (worker === w) worker = null;
         void w.terminate();
-        resolve({ error: `Stopped after ${timeoutMs / 1000} s: the query took too long.`, results: [], ms: timeoutMs });
+        resolve(timedOut);
       }, timeoutMs);
       pending.set(id, {
-        resolve: r => { clearTimeout(timer); resolve(r); },
+        resolve: r => { clearTimeout(timer); resolve(r as T); },
         reject: e => { clearTimeout(timer); reject(e); },
       });
-      w.postMessage({ id, request });
+      w.postMessage({ id, ...job });
     });
   }
+  function enqueue<T>(job: Job, timedOut: T): Promise<T> {
+    const result = queue.then(() => runNow(job, timedOut));
+    queue = result.catch(() => undefined);
+    return result;
+  }
+  const stopped = `Stopped after ${timeoutMs / 1000} s`;
 
   return {
     run(request: RunRequest): Promise<RunResponse> {
-      const result = queue.then(() => runNow(request));
-      queue = result.catch(() => undefined);
-      return result;
+      return enqueue<RunResponse>({ request }, { error: `${stopped}: the query took too long.`, results: [], ms: timeoutMs });
+    },
+    /** Build the setup on a fresh database and describe its tables, keys and indexes. */
+    schema(setup: string): Promise<SchemaResponse> {
+      return enqueue<SchemaResponse>({ schema: setup }, { tables: [], error: `${stopped}: the setup took too long.` });
     },
     close() {
       closed = true;

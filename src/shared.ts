@@ -1,6 +1,7 @@
 /** Shared by the frontend, the backend and the SQL worker. */
 export const PLUGIN_ID = "enhanced-sql";
 export const OP_RUN = "run-sql";
+export const OP_SCHEMA = "describe-schema";
 
 /** The fence language teachers use for a question's database setup. */
 export const SETUP_FENCE = "sql-setup";
@@ -49,4 +50,57 @@ export interface RunResponse {
 
 export function isBlobCell(cell: Cell): cell is BlobCell {
   return typeof cell === "object" && cell !== null && "blob" in cell;
+}
+
+/** One column, as SQLite reports it after the setup ran. */
+export interface SchemaColumn {
+  name: string;
+  /** Declared type as written (SQLite keeps it verbatim); empty when none was given. */
+  type: string;
+  notNull: boolean;
+  /** Position in the primary key, 1-based; 0 when not part of it. */
+  pk: number;
+  /** The DEFAULT expression as written, or null. */
+  default: string | null;
+  /** Covered by a single-column UNIQUE constraint or unique index. */
+  unique: boolean;
+  /** Generated (computed) column. */
+  generated: boolean;
+}
+
+export interface SchemaForeignKey {
+  /** Referenced table. */
+  table: string;
+  /** Columns of this table, in key order. */
+  from: string[];
+  /** Referenced columns, in key order (the referenced primary key when not written). */
+  to: string[];
+  onUpdate: string;
+  onDelete: string;
+}
+
+export interface SchemaIndex {
+  name: string;
+  columns: string[];
+  unique: boolean;
+  /** c: CREATE INDEX, u: UNIQUE constraint, pk: PRIMARY KEY constraint. */
+  origin: "c" | "u" | "pk";
+  partial: boolean;
+}
+
+export interface SchemaTable {
+  name: string;
+  kind: "table" | "view";
+  columns: SchemaColumn[];
+  foreignKeys: SchemaForeignKey[];
+  indexes: SchemaIndex[];
+  /** Row count after the setup; null for views. */
+  rows: number | null;
+  withoutRowid: boolean;
+}
+
+export interface SchemaResponse {
+  tables: SchemaTable[];
+  /** Set when the setup failed; tables then holds what existed before the failure. */
+  error?: string;
 }

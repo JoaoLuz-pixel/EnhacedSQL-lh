@@ -129,7 +129,9 @@ export function renderResults(host: HTMLElement, run: ShownRun, callbacks: Resul
     table.append(head, body);
     scroller.append(table);
     if (result.rows.length === 0) scroller.append(el("p", "lh-esql__empty", "No rows"));
-    wrap.append(scroller, meta);
+    wrap.append(scroller);
+    // No "n rows · x ms" footer under result tables; only say so when rows were cut off.
+    if (result.truncated) wrap.append(el("div", "lh-esql__meta is-rows", `Showing the first ${LIMITS.rows.toLocaleString()} of ${plural(result.rowCount, "row")}`));
     return wrap;
   }
 

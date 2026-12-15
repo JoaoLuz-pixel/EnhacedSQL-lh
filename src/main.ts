@@ -1,6 +1,6 @@
 import type { PluginFrontendContext } from "learnharness-plugin-api";
 import { attachToSqlEditors } from "./editor/attach.ts";
-import { mountSetupBlock } from "./editor/setup.ts";
+import { replaceHostSetupBlocks, setupBlockRenderer } from "./editor/setup.ts";
 import { SETUP_FENCE } from "./shared.ts";
 import { mountReleaseSettings } from "./ui/settings.ts";
 
@@ -14,14 +14,17 @@ export function activate(ctx: PluginFrontendContext): () => void {
   const life = new AbortController();
   cleanups.push(() => life.abort());
 
-  // Learners see the teacher's setup as a compact, collapsible "Database setup" block.
+  const call = <T,>(op: string, input?: unknown) => ctx.call<T>(op, input);
+
+  // Learners see the teacher's setup as a schema diagram (tables, keys, indexes, relationships).
   if (typeof ctx.registerCodeBlock === "function") {
-    try { cleanups.push(ctx.registerCodeBlock({ language: SETUP_FENCE, mount: mountSetupBlock })); }
+    try { cleanups.push(ctx.registerCodeBlock({ language: SETUP_FENCE, mount: setupBlockRenderer(call) })); }
     catch (error) { console.warn("[enhanced-sql] sql-setup blocks keep the default code look:", error); }
   }
+  // Where the host renders the fence itself (Coding Questions' prompt, answered cards), too.
+  replaceHostSetupBlocks(document, call, life.signal);
 
   // Run controls and results under every SQL editor from Coding Questions.
-  const call = <T,>(op: string, input?: unknown) => ctx.call<T>(op, input);
   attachToSqlEditors(document, call, life.signal);
 
   // Settings → Enhanced SQL: installed version, updates, downgrades and release notes.

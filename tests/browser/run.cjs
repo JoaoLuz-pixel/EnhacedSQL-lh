@@ -75,8 +75,47 @@ app.whenReady().then(async () => {
   assert.equal(await js(`!!document.querySelector('${Q} #q-editor + .lh-esql')`), true, "pending pane sits after the editor's container, not inside it");
   assert.equal(await js(`!!document.querySelector('#q-editor .lh-esql')`), false);
   assert.match(await js(`document.querySelector('${Q} .lh-esql__status').textContent`), /1 table from the question/);
-  assert.match(await js(`document.querySelector('[data-testid="plugin-problem-dock"] .lh-esql__status').textContent`), /2 statements · database: 1 table from the question/, "practice dock finds the problem card's setup");
-  assert.equal(await js(`document.querySelector('#q-setup .lh-esql-setup summary').textContent`), "Database setup · 1 table");
+  assert.match(await js(`document.querySelector('[data-testid="plugin-problem-dock"] .lh-esql__status').textContent`), /2 statements · database: 2 tables from the question/, "practice dock finds the problem card's setup");
+
+  // ---- the setup shows as a schema diagram, not as CREATE TABLE text ----
+  const PC = '[data-testid="problem-card"]';
+  await until(`document.querySelectorAll('${PC} .lh-esql-schema__table').length === 2 && document.querySelector('${PC} .lh-esql-schema__link')`, "practice schema diagram");
+  assert.equal(await js(`document.querySelector('#q-setup .lh-esql-schema__summary').textContent`), "1 table");
+  assert.equal(await js(`document.querySelector('${PC} .lh-esql-schema__summary').textContent`), "2 tables · 1 relationship · 1 index");
+  assert.equal(await js(`document.querySelector('${PC} .lh-esql-schema__sql').hidden`), true, "SQL text hidden by default");
+  const card = (t) => `${PC} .lh-esql-schema__table[data-table="${t}"]`;
+  assert.deepEqual(await js(`[...document.querySelectorAll('${card("products")} .lh-esql-schema__col')].map(r => [r.dataset.column, r.querySelector('.lh-esql-schema__type').textContent, r.classList.contains('is-pk'), r.classList.contains('is-fk'), r.querySelector('.lh-esql-schema__badges').textContent])`),
+    [["id", "integer", true, false, ""], ["name", "text", false, false, "NN"], ["price", "real", false, false, ""], ["category_id", "integer", false, true, ""]]);
+  assert.equal(await js(`document.querySelector('${card("categories")} [data-column="label"] .lh-esql-schema__badges').textContent`), "NNUQ");
+  assert.equal(await js(`document.querySelector('${card("products")} .lh-esql-schema__rows').textContent`), "3 rows");
+  assert.equal(await js(`document.querySelector('${card("products")} .lh-esql-schema__index').textContent`), "idx_products_category(category_id)");
+  assert.match(await js(`document.querySelector('${card("products")} [data-column="category_id"]').title`), /Foreign key → categories\.id/);
+  const boxes = await js(`[...document.querySelectorAll('${PC} .lh-esql-schema__table')].map(c => { const r = c.getBoundingClientRect(); return { t: c.dataset.table, x: r.x, w: r.width }; })`);
+  const [cat, prod] = ["categories", "products"].map(t => boxes.find(b => b.t === t));
+  assert.ok(cat.x + cat.w < prod.x, "the referenced table sits left of the table pointing at it");
+  // Hovering a table lights its relationship.
+  mouse("mouseMove", await center(`${card("categories")} .lh-esql-schema__thead`)); await settle();
+  assert.equal(await js(`document.querySelector('${PC} .lh-esql-schema__link').classList.contains('is-lit')`), true, "hover traces the foreign key");
+  await shot("7-schema");
+  // Dragging a table moves it and its line follows.
+  const before = await js(`document.querySelector('${PC} .lh-esql-schema__wire').getAttribute('d')`);
+  const grab = await center(`${card("products")} .lh-esql-schema__thead`);
+  mouse("mouseDown", grab); await settle();
+  mouse("mouseMove", { x: grab.x + 30, y: grab.y + 40 }); await settle();
+  mouse("mouseUp", { x: grab.x + 30, y: grab.y + 40 }); await settle();
+  assert.notEqual(await js(`document.querySelector('${PC} .lh-esql-schema__wire').getAttribute('d')`), before, "the line follows a dragged table");
+  assert.equal(await js(`document.querySelector('${PC} .lh-esql-schema__reset').hidden`), false, "Reset layout appears after a drag");
+  await click(`${PC} .lh-esql-schema__reset`);
+  assert.equal(await js(`document.querySelector('${PC} .lh-esql-schema__wire').getAttribute('d')`), before, "Reset layout restores it");
+  // The setup SQL stays one click away.
+  await click(`${PC} .lh-esql-schema__view:nth-child(2)`);
+  assert.equal(await js(`document.querySelector('${PC} .lh-esql-schema__sql').hidden`), false);
+  assert.equal(await js(`document.querySelector('${PC} .lh-esql-schema__canvas').hidden`), true);
+  await click(`${PC} .lh-esql-schema__view:nth-child(1)`);
+  // The host's own sql-setup code block (answered card) is replaced too, and still read once.
+  const AC = '[data-testid="plugin-question-answered"]';
+  assert.equal(await js(`getComputedStyle(document.querySelector('${AC} [data-streamdown="code-block-body"]')).display`), "none", "host code block hidden");
+  await until(`document.querySelector('${AC} .lh-esql-schema__table[data-table="employees"]')`, "answered-card diagram");
 
   // ---- type two statements into the real editor ----
   await click(`#q-editor .cm-content`);
@@ -117,7 +156,7 @@ app.whenReady().then(async () => {
   await until(`document.querySelector('${Q} .lh-esql__table')`, "result table");
   assert.deepEqual(await js(`[...document.querySelectorAll('${Q} .lh-esql__table thead th')].map(t => t.textContent)`), ["#", "name", "salary"]);
   assert.deepEqual(await js(`[...document.querySelectorAll('${Q} .lh-esql__table tbody tr')].map(r => [...r.children].slice(1).map(c => c.textContent).join("|"))`), ["Ana|3200", "Carla|4100"]);
-  assert.match(await js(`document.querySelector('${Q} .lh-esql__meta').textContent`), /^2 rows · /);
+  assert.equal(await js(`!!document.querySelector('${Q} .lh-esql__result .lh-esql__meta')`), false, "no row count / time footer under a result table");
   assert.equal(await js(`window.__answers.at(-1).value.split(";").length`), 3, "code still unchanged");
   await shot("3-current-result");
 

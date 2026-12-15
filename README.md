@@ -11,11 +11,20 @@ core plugin, which provides the code editor; Enhanced SQL adds the **Run** butto
   you choose, both on hover and with the arrow keys. If text is selected, the first choice is
   **Selection**. If there is only one statement, Run runs it straight away.
 - **Result tables.** Each statement gets a result tab, with sticky column headers, row numbers,
-  `NULL` and blob cells, and the row count and time. Statements that change data show how many
+  `NULL` and blob cells (a note appears only when a result is cut off). Statements that change data show how many
   rows they affected. If a statement fails, its error tab opens and the statements after it are
   marked *not run*. Hover a result tab to see which statement it came from.
 - **Everywhere a SQL editor appears:** pending teaching questions, practice problems, and
   answered cards in the history (re-run a past answer).
+- **The database as a diagram.** Instead of the teacher's `CREATE TABLE` text, the question
+  shows a schema diagram in the style of dbdiagram.io: one card per table with its columns,
+  types, primary keys, foreign keys, `NOT NULL` and `UNIQUE` markers, indexes and row count, and
+  crow's-foot lines for every relationship. Hover a table, column or line to trace its keys.
+  Drag tables to rearrange them (**Reset layout** puts them back), and switch to **Setup SQL**
+  to read the statements themselves.
+- **Used by the teacher, not only in practice.** The teacher agent is told to ask SQL
+  query-writing checks as Coding questions in SQL, so teaching checks get the Run button and
+  diagram too, not only practice problems.
 - **Embedded SQLite.** Nothing to install: SQLite (sql.js, WebAssembly) ships inside the plugin.
   Each run starts from a **fresh in-memory database** built from the question's setup, so runs
   never affect each other and nothing is written to disk. Statements in one run share that
@@ -41,10 +50,19 @@ INSERT INTO employees VALUES (1, 'Ana', 3200), (2, 'Bruno', 2800), (3, 'Carla', 
 ```
 ````
 
-The plugin adds a short instruction to the **teacher** and **practice** agents so they write
-this block for SQL questions. You see it as a collapsible **Database setup · N tables** block.
-In answered cards, where the app shows the question without plugin renderers, it is a normal
-code block, and the plugin still finds it there.
+The plugin adds instructions to the **teacher** and **practice** agents so they write this
+block for SQL questions. The teacher is also told to use `coding_question` with language SQL
+whenever a check asks the learner to write or fix a query, instead of a free-text or
+multiple-choice question. (The prober agent can't ask Coding questions, so it is not changed.)
+
+The learner sees the block as a **Database schema** diagram. The setup runs in the plugin's
+SQLite worker and the schema is read back from SQLite itself (`PRAGMA table_xinfo`,
+`foreign_key_list`, `index_list`), so the diagram shows exactly the database the queries will
+run on: inline and table-level keys, composite keys, foreign keys written without columns,
+`WITHOUT ROWID` tables and views. If the setup fails, the diagram shows the tables made before
+the error, with the error above it. Where the app renders the question itself, without plugin
+renderers (Coding Questions' prompt, answered cards), the host's code block is hidden and the
+same diagram takes its place. The plugin still reads the setup from that block.
 
 The status line under each editor says which database a run will use, for example
 *2 statements · database: 1 table from the question*. If the question has no `sql-setup`
@@ -134,7 +152,7 @@ npm ci
 npm run typecheck                 # against the committed v0.6.0 SDK (oldest supported API)
 npm run typecheck:host -- ../learnharness   # against any newer checkout
 npm run build                     # → dist/
-npm test                          # splitter, the built SQL worker, the release switcher
+npm test                          # splitter, the built SQL worker, schema reading and layout, the release switcher
 npm run test:browser              # built plugin + the REAL Coding Questions editor in Electron
 npm run package                   # → release/enhanced-sql-<version>.zip
 npm run install:local -- "<plugins-directory>"
@@ -150,6 +168,8 @@ installed. It bundles that plugin's actual editor, builds a mock host page with 
 - current, all and selection runs; result tabs; errors and skipped statements;
 - the answered card reading the host's own code-block markup; the practice dock reading the
   problem card; Clear results;
+- the schema diagram: columns, keys and badges, parents left of children, hover tracing,
+  dragging and Reset layout, the Setup SQL view, and the host's code block replaced;
 - the Version page, and Markdown notes through both fallback paths.
 
 Pass a directory to save screenshots. It does not exercise the real host's submission flow.
@@ -160,7 +180,9 @@ For that, install the plugin in an app profile you can throw away.
 - [`src/editor/attach.ts`](src/editor/attach.ts): finds SQL editors, the Run bar, the chooser and running.
 - [`src/editor/cm.ts`](src/editor/cm.ts): read-only access to Coding Questions' CodeMirror view.
 - [`src/editor/highlight.ts`](src/editor/highlight.ts): the "what will run" highlight (CSS Custom Highlight API).
-- [`src/editor/setup.ts`](src/editor/setup.ts): the `sql-setup` block and finding it for an editor.
+- [`src/editor/setup.ts`](src/editor/setup.ts): the `sql-setup` block, replacing the host's copy, and finding it for an editor.
+- [`src/schema/diagram.ts`](src/schema/diagram.ts): the schema diagram (cards, layout, relationship lines, dragging).
+- [`src/sql/schema.ts`](src/sql/schema.ts): reads tables, keys and indexes back from SQLite after the setup.
 - [`src/editor/results.ts`](src/editor/results.ts): result tabs and tables.
 - [`src/sql/split.ts`](src/sql/split.ts): statement splitting and the current statement.
 - [`src/sql/engine.ts`](src/sql/engine.ts), [`src/sql/worker.ts`](src/sql/worker.ts),

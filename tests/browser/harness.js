@@ -33,7 +33,8 @@ activate(ctx);
 const setup = "CREATE TABLE employees (id INTEGER PRIMARY KEY, name TEXT, salary REAL);\nINSERT INTO employees VALUES (1, 'Ana', 3200), (2, 'Bruno', 2800), (3, 'Carla', 4100);";
 const signal = new AbortController().signal;
 blocks["sql-setup"].mount(document.getElementById("q-setup"), { language: "sql-setup", source: setup, meta: "", incomplete: false, signal });
-blocks["sql-setup"].mount(document.getElementById("p-setup"), { language: "sql-setup", source: "CREATE TABLE products (name TEXT, price REAL);\nINSERT INTO products VALUES ('pen', 1.5), ('desk', 120), ('lamp', 30);", meta: "", incomplete: false, signal });
+const shop = "CREATE TABLE categories (id INTEGER PRIMARY KEY, label TEXT NOT NULL UNIQUE);\nCREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT NOT NULL, price REAL, category_id INTEGER REFERENCES categories(id));\nCREATE INDEX idx_products_category ON products(category_id);\nINSERT INTO categories VALUES (1, 'office'), (2, 'home');\nINSERT INTO products (name, price, category_id) VALUES ('pen', 1.5, 1), ('desk', 120, 1), ('lamp', 30, 2);";
+blocks["sql-setup"].mount(document.getElementById("p-setup"), { language: "sql-setup", source: shop, meta: "", incomplete: false, signal });
 
 const payload = (language) => ({ language, tests: { program: "true", args: [], code: "x" }, modelSolution: "x" });
 window.__editor = mountAnswerEditor(document.getElementById("q-editor"), {
